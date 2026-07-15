@@ -45,6 +45,9 @@
 
         .selector-box {
             min-width: 260px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
         }
 
         .selector-box label {
@@ -62,6 +65,17 @@
             border-radius: 6px;
             background: #fff;
             font-size: 14px;
+        }
+
+        .logout-btn {
+            background: none;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 13px;
+            color: #555;
+            cursor: pointer;
+            align-self: flex-end;
         }
 
         .grid-categorias {
@@ -143,6 +157,16 @@
             border-radius: 6px;
         }
 
+        .aviso-actualizacion {
+            display: none;
+            background: #d4edda;
+            color: #155724;
+            padding: 10px 14px;
+            border-radius: 6px;
+            margin-bottom: 14px;
+            font-size: 14px;
+        }
+
         @media (max-width: 900px) {
             .grid-categorias {
                 grid-template-columns: 1fr;
@@ -152,6 +176,10 @@
 </head>
 <body>
     <div class="contenedor">
+        <div id="aviso-actualizacion" class="aviso-actualizacion">
+            Hay una nueva actualización del inventario disponible. Recargando...
+        </div>
+
         <div class="topbar">
             <div>
                 <h1 class="titulo">Reporte por Categorías</h1>
@@ -165,16 +193,23 @@
             </div>
 
             <div class="selector-box">
-                <label for="sucursal">Sucursal</label>
-                <form method="GET" action="{{ url('/admin/reporte-categorias') }}">
-                    <select name="sucursal" id="sucursal" onchange="this.form.submit()">
-                        @foreach($sucursales as $sucursal)
-                            <option value="{{ $sucursal['sucursalId'] }}"
-                                {{ (($sucursalActual['sucursalId'] ?? null) == $sucursal['sucursalId']) ? 'selected' : '' }}>
-                                {{ $sucursal['sucursalNombre'] ?? 'Sucursal' }}
-                            </option>
-                        @endforeach
-                    </select>
+                <div>
+                    <label for="sucursal">Sucursal</label>
+                    <form method="GET" action="{{ url('/admin/reporte-categorias') }}">
+                        <select name="sucursal" id="sucursal" onchange="this.form.submit()">
+                            @foreach($sucursales as $sucursal)
+                                <option value="{{ $sucursal['sucursalId'] }}"
+                                    {{ (($sucursalActual['sucursalId'] ?? null) == $sucursal['sucursalId']) ? 'selected' : '' }}>
+                                    {{ $sucursal['sucursalNombre'] ?? 'Sucursal' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </form>
+                </div>
+
+                <form method="POST" action="{{ url('/logout') }}">
+                    @csrf
+                    <button type="submit" class="logout-btn">Cerrar sesión</button>
                 </form>
             </div>
         </div>
@@ -233,5 +268,40 @@
             </div>
         @endif
     </div>
+
+    @if ($checksum)
+        <script>
+            // Auto-refresh por polling: no hay WebSockets/colas disponibles en el
+            // hosting, así que cada 15s el navegador pregunta si cambió el checksum
+            // del reporte. Si cambió, recarga la página (conserva el filtro de
+            // sucursal porque va en la URL como query string).
+            (function () {
+                const CHECKSUM_INICIAL = @json($checksum);
+                const URL_CHECK = @json(url('/admin/reporte-categorias/check'));
+                const INTERVALO_MS = 15000;
+
+                async function verificarCambios() {
+                    try {
+                        const respuesta = await fetch(URL_CHECK, {
+                            headers: { 'Accept': 'application/json' },
+                        });
+
+                        if (!respuesta.ok) return;
+
+                        const datos = await respuesta.json();
+
+                        if (datos.checksum && datos.checksum !== CHECKSUM_INICIAL) {
+                            document.getElementById('aviso-actualizacion').style.display = 'block';
+                            setTimeout(() => window.location.reload(), 1200);
+                        }
+                    } catch (e) {
+                        // Silencioso: si falla una vez, se reintenta en el siguiente ciclo.
+                    }
+                }
+
+                setInterval(verificarCambios, INTERVALO_MS);
+            })();
+        </script>
+    @endif
 </body>
 </html>

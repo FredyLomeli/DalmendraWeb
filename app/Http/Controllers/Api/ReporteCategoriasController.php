@@ -3,19 +3,28 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ReporteCategoria;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Carbon;
 
 class ReporteCategoriasController extends Controller
 {
     public function store(Request $request)
     {
-        $tokenEsperado = env('DALMENDRA_API_TOKEN');
+        $tokenEsperado = config('services.dalmendra.token');
+        $tokenRecibido = $request->bearerToken();
 
-        if (!$tokenEsperado || $request->bearerToken() !== $tokenEsperado) {
+        // hash_equals evita timing attacks al comparar el token.
+        // Se valida por separado que ninguno venga vacío para no dar
+        // un "true" accidental comparando "" contra "".
+        if (
+            !$tokenEsperado ||
+            !$tokenRecibido ||
+            !hash_equals($tokenEsperado, $tokenRecibido)
+        ) {
             return response()->json([
                 'ok' => false,
-                'message' => 'No autorizado'
+                'message' => 'No autorizado',
             ], 401);
         }
 
@@ -24,18 +33,36 @@ class ReporteCategoriasController extends Controller
         if (empty($data)) {
             return response()->json([
                 'ok' => false,
-                'message' => 'JSON vacío o inválido'
+                'message' => 'JSON vacío o inválido',
             ], 422);
         }
 
-        Storage::disk('local')->put(
-            'private/dalmendra/reporte_categorias.json',
-            json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+        $payload = json_encode($data, JSON_UNESCAPED_UNICODE);
+        $checksum = hash('sha256', $payload);
+
+        $fechaGeneracion = null;
+        if (!empty($data['fechaGeneracion'])) {
+            try {
+                $fechaGeneracion = Carbon::parse($data['fechaGeneracion']);
+            } catch (\Throwable $e) {
+                $fechaGeneracion = null;
+            }
+        }
+
+        // Siempre es la fila con id = 1: se sobrescribe en cada request,
+        // igual que antes se sobrescribía el archivo JSON.
+        ReporteCategoria::updateOrCreate(
+            ['id' => 1],
+            [
+                'payload' => $payload,
+                'checksum' => $checksum,
+                'fecha_generacion' => $fechaGeneracion,
+            ]
         );
 
         return response()->json([
             'ok' => true,
-            'message' => 'Reporte recibido correctamente'
+            'message' => 'Reporte recibido correctamente',
         ]);
     }
 }

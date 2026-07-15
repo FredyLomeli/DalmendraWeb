@@ -3,29 +3,29 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\ReporteCategoria;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Carbon\Carbon;
+use Illuminate\Support\Carbon;
 
 class ReporteCategoriasWebController extends Controller
 {
     public function index(Request $request)
     {
-        $ruta = 'private/dalmendra/reporte_categorias.json';
+        $registro = ReporteCategoria::actual();
 
-        if (!Storage::disk('local')->exists($ruta)) {
+        if (!$registro) {
             return view('admin.reporte-categorias', [
                 'reporte' => null,
                 'sucursalActual' => null,
                 'sucursales' => [],
                 'categorias' => [],
                 'fechaFormateada' => null,
-                'error' => 'Aún no existe el archivo de reporte.'
+                'checksum' => null,
+                'error' => 'Aún no existe el archivo de reporte.',
             ]);
         }
 
-        $contenido = Storage::disk('local')->get($ruta);
-        $reporte = json_decode($contenido, true);
+        $reporte = $registro->data();
 
         $sucursales = $reporte['sucursales'] ?? [];
         $sucursalIdSeleccionada = $request->query('sucursal');
@@ -34,7 +34,7 @@ class ReporteCategoriasWebController extends Controller
 
         if ($sucursalIdSeleccionada) {
             foreach ($sucursales as $sucursal) {
-                if ((string)($sucursal['sucursalId'] ?? '') === (string)$sucursalIdSeleccionada) {
+                if ((string) ($sucursal['sucursalId'] ?? '') === (string) $sucursalIdSeleccionada) {
                     $sucursalActual = $sucursal;
                     break;
                 }
@@ -58,7 +58,23 @@ class ReporteCategoriasWebController extends Controller
             'sucursalActual' => $sucursalActual,
             'categorias' => $categorias,
             'fechaFormateada' => $fechaFormateada,
-            'error' => null
+            'checksum' => $registro->checksum,
+            'error' => null,
+        ]);
+    }
+
+    /**
+     * Endpoint liviano para que el JS del navegador pregunte
+     * "¿cambió el reporte desde que cargué la página?".
+     * No trae el JSON completo, solo el checksum actual.
+     */
+    public function check()
+    {
+        $registro = ReporteCategoria::actual();
+
+        return response()->json([
+            'checksum' => $registro?->checksum,
+            'updated_at' => $registro?->updated_at?->toIso8601String(),
         ]);
     }
 }
