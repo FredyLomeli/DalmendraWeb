@@ -189,6 +189,12 @@
                     <div class="meta"><strong>Última actualización:</strong> {{ $fechaFormateada ?? 'Sin fecha' }}</div>
                     <div class="meta"><strong>Total categorías:</strong> {{ $sucursalActual['totalCategorias'] ?? 0 }}</div>
                     <div class="meta"><strong>Total productos:</strong> {{ $sucursalActual['totalProductos'] ?? 0 }}</div>
+                    @if(isset($sucursalActual['entradasTotalHoy']))
+                        <div class="meta" style="margin-top: 8px;">
+                            <strong>Entradas Hoy:</strong> {{ $sucursalActual['entradasTotalHoy'] }} 
+                            <span style="color: #666; font-size: 13px;">(Compras: {{ $sucursalActual['entradasComprasHoy'] ?? 0 }} | Movimientos: {{ $sucursalActual['entradasMovimientosHoy'] ?? 0 }})</span>
+                        </div>
+                    @endif
                 @endif
             </div>
 
@@ -250,9 +256,9 @@
                                             default => 'estado-normal',
                                         };
                                     @endphp
-                                    <tr>
+                                    <tr class="{{ $claseEstado }}">
                                         <td>{{ $producto['descripcion'] ?? '' }}</td>
-                                        <td class="existencia {{ $claseEstado }}">
+                                        <td class="existencia">
                                             {{ $producto['existencia'] ?? 0 }}
                                         </td>
                                     </tr>

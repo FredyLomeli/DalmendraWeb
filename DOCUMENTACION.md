@@ -39,16 +39,47 @@ Para proteger el servidor, el endpoint permite un máximo de **30 peticiones por
 ### Formato del Payload (Cuerpo de la Petición)
 El cuerpo debe ser un JSON válido. El sistema guarda todo el JSON proporcionado, pero detecta y formatea el campo `fechaGeneracion` si se envía.
 
-**Ejemplo de Petición:**
+**Ejemplo de Petición (Estructura con sucursales y entradas):**
 ```json
 {
-  "fechaGeneracion": "2023-10-08T20:30:00Z",
-  "datosInventario": [
-    { "categoria": "A", "cantidad": 100 },
-    { "categoria": "B", "cantidad": 50 }
+  "fechaGeneracion": "2026-10-08T21:30:00",
+  "origen": "reporte_categorias",
+  "totalSucursales": 1,
+  "sucursales": [
+    {
+      "sucursalId": 1,
+      "sucursalNombre": "Matriz",
+      "activa": true,
+      "ultimaSincronizacionCorrecta": "2026-10-08T21:30:00",
+      "totalCategorias": 10,
+      "totalProductos": 150,
+      "entradasComprasHoy": 15,
+      "entradasMovimientosHoy": 21,
+      "entradasTotalHoy": 36,
+      "categorias": [
+         {
+           "nombre": "GALLETAS",
+           "palabraClave": "GTA.",
+           "totalProductos": 7,
+           "productos": [
+             {
+               "descripcion": "GTA. CANELITAS",
+               "existencia": 40,
+               "estadoStock": "NORMAL"
+             },
+             {
+               "descripcion": "GTA. DOBLE CHOCOLATE",
+               "existencia": 4,
+               "estadoStock": "BAJO_DESEADO"
+             }
+           ]
+         }
+      ]
+    }
   ]
 }
 ```
+*(Nota: Si el sistema externo no envía los campos de `entradasComprasHoy`, `entradasMovimientosHoy` o `entradasTotalHoy`, el portal web está diseñado para omitir esa información sin generar errores de compatibilidad).*
 
 ### Respuestas del Servidor
 Dependiendo del resultado de la operación, la API responderá con distintos códigos HTTP:
@@ -93,3 +124,8 @@ Los administradores pueden visualizar el inventario accediendo a través del nav
 
 * **URL de Acceso:** `GET /admin/reporte-categorias`
 * **Chequeo de actualizaciones (polling):** `GET /admin/reporte-categorias/check` (utilizada internamente para actualizar la pantalla sin recargar la página).
+
+> **Nota visual:** El sistema pinta de colores enteros las filas dependiendo del atributo `"estadoStock"` de cada producto:
+> * `MINIMO_CRITICO` → Se pinta de color rojo/rosado toda la fila.
+> * `BAJO_DESEADO` → Se pinta de color amarillo toda la fila.
+> * Cualquier otro valor (o si no existe) → Se deja con el fondo normal (transparente/blanco).
